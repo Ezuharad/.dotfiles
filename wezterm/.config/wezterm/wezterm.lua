@@ -13,8 +13,8 @@ config.disable_default_mouse_bindings = true
 --   window:gui_window():maximize()
 -- end)
 
-config.window_decorations = "RESIZE"
-config.window_background_opacity = 1.0
+config.window_decorations = "NONE"
+config.window_background_opacity = 0.8
 config.window_padding = {
   left = 0,
   right = 0,
@@ -36,9 +36,6 @@ config.colors = {
 }
 
 config.debug_key_events = true
-
--- Remove the title bar, but keep the resizable border
-config.window_decorations = "RESIZE"
 
 require("config.tabbarstyle")
 config.hide_tab_bar_if_only_one_tab = true

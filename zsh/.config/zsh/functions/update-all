@@ -53,6 +53,16 @@ function update-all() {
     raco pkg update --all;
   fi
 
+  if command -v nvm &> /dev/null; then
+    echo 'Updating \e[1mnvm\e[22m...';
+    nvm upgrade;
+  fi
+
+  if command -v npm &>/dev/null; then
+    echo 'Updating \e[1;31mNPM\033[0m packages...';
+    npm update -g;
+  fi
+
   if command -v gem &>/dev/null; then
     echo 'Updating \033[0;31mRubyGems\033[0m packages...';
     gem update;
@@ -65,7 +75,7 @@ function update-all() {
 
   if command -v nvim &>/dev/null; then
     echo 'Updating \033[0;34mNeo\033[1mVim\033[0m packages...';
-    nvim --headless "+Lazy! sync" "+TSUpdate" "+MasonUpdate" +qa;
+    nvim --headless "+Lazy! sync" "+TSUpdate" +qa;
   fi
 
   if command -v fwupdmgr &>/dev/null; then
