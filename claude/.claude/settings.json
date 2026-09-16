@@ -1,0 +1,11 @@
+{
+  "model": "fable",
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline-command.sh"
+  },
+  "effortLevel": "high",
+  "theme": "dark",
+  "verbose": true,
+  "remoteControlAtStartup": true
+}
