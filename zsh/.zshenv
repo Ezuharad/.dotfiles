@@ -3,7 +3,8 @@ which vim > /dev/null && export VISUAL="vim";
 which nvim > /dev/null && export EDITOR="nvim";
 which nvim > /dev/null && export VISUAL="nvim";
 
-export HISTFILE=$HOME/.histfile;
+# history lives in the encrypted secrets volume; if it isn't mounted, keep history in memory only
+[[ -f "$HOME/.pam_crypt/mnt/secrets/.histfile" ]] && export HISTFILE="$HOME/.pam_crypt/mnt/secrets/.histfile" || unset HISTFILE;
 export HISTSIZE=1000;
 export SAVEHIST=1000;
 
