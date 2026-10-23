@@ -6,7 +6,8 @@ basename_cwd=$(basename "$cwd")
 five=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 seven=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 
-prefix="[$(whoami)@$(hostname -s) $basename_cwd]"
+host=$(hostname -s 2>/dev/null || cat /etc/hostname 2>/dev/null || echo "localhost")
+prefix="[$(whoami)@$host $basename_cwd]"
 
 if [ -n "$five" ]; then
   filled=$(echo "$input" | jq -r '[(.rate_limits.five_hour.used_percentage / 10 | floor), 10] | min')
