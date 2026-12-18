@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>datatable.js demo</title>
+<style>
+  body{margin:0; padding:20px 24px; background:var(--dt-surface-2); font-family:system-ui,-apple-system,sans-serif; color:var(--dt-ink)}
+  .bar{display:flex; gap:12px; align-items:center; margin-bottom:16px; font-size:12.5px}
+  .bar select{font:inherit}
+  .grid{display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start}
+  .card{background:var(--dt-surface); border:1px solid var(--dt-line); border-radius:8px; padding:12px 14px}
+  .wide{grid-column:1 / -1; --dt-max-height:420px}
+  tr.focus td{background:var(--dt-accent-soft)}
+</style>
+</head>
+<body>
+<div class="bar">
+  <select id="site" aria-label="Site"></select>
+  <select id="outcome" aria-label="Outcome">
+    <option value="">All outcomes</option><option value="pass">Passed</option><option value="fail">Failed</option>
+  </select>
+</div>
+<div class="grid">
+  <div class="card" id="summary"></div>
+  <div class="card" id="groups"></div>
+  <div class="card wide" id="rows"></div>
+</div>
+<script src="datatable.js"></script>
+<script>
+// deterministic sample data: machine vs human counts per inspection
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const SITES = ["North yard", "South yard", "Harbor", "Ridge", "Mill road", "Depot"];
+const PEOPLE = ["Avery", "Blake", "Casey", "Drew", "Emery"];
+const DATA = Array.from({ length: 640 }, (_, i) => {
+  const human = Math.round(4 + rnd() * 40), bias = SITES.indexOf(SITES[i % 6]) - 2;
+  const machine = Math.max(0, Math.round(human + bias + (rnd() - .5) * 10));
+  return {
+    id: "INS-" + String(i + 1).padStart(4, "0"),
+    site: SITES[Math.floor(rnd() * SITES.length)],
+    inspector: PEOPLE[Math.floor(rnd() * PEOPLE.length)],
+    human, machine,
+    seconds: Math.round((20 + rnd() * 160) * 10) / 10,
+    passed: rnd() > .22,
+    flagged: rnd() < .08 ? true : rnd() < .9 ? false : null,
+    note: rnd() < .15 ? "recheck" : null,
+  };
+});
+const fields = [
+  { key: "id", label: "Inspection", type: "text" },
+  { key: "site", label: "Site", type: "text" },
+  { key: "inspector", label: "Inspector", type: "text" },
+  { key: "machine", label: "Machine", type: "num", dp: 0 },
+  { key: "human", label: "Human", type: "num", dp: 0 },
+  { key: "seconds", label: "Duration seconds", short: "Duration s", type: "num", dp: 1 },
+  { key: "passed", label: "Passed", type: "bool" },
+  { key: "flagged", label: "Flagged", type: "bool" },
+  { key: "note", label: "Note", type: "text" },
+];
+const focus = new Map();         // a clicked group's key (as JSON) → its rows
+const summary = DataTable.create(document.getElementById("summary"), {
+  id: "demo.summary", kind: "summary", title: "Summary", fields,
+  columns: ["COUNT(*)", "MEDIAN(machine)", "MEDIAN(human)", "MEAN(SUBTRACT(machine, human))",
+    "DIVIDE(SUM(machine), SUM(human))", "SHARE TRUE(passed)", "IQR(seconds)"],
+});
+const groups = DataTable.create(document.getElementById("groups"), {
+  id: "demo.groups", kind: "groups", title: "By site", fields,
+  group: "site",
+  columns: ["COUNT(*)", "MEAN(machine)", "MEAN(human)", "DIVIDE(SUM(machine), SUM(human))", "SHARE TRUE(passed)"],
+  rowClass: k => focus.has(JSON.stringify(k)) ? "focus" : "",
+  onRowClick: (k, e, rows) => { const j = JSON.stringify(k); if (!focus.delete(j)) focus.set(j, rows); update(); },
+});
+const rows = DataTable.create(document.getElementById("rows"), {
+  id: "demo.rows", kind: "rows", title: "Inspections", fields, limit: 200,
+  columns: ["id", "site", "inspector", "machine", "human", "SUBTRACT(machine, human)", "seconds", "passed"],
+  // hovering an Inspection cell shows its photo; the demo draws stand-in photos instead of loading files
+  preview: {
+    field: "id",
+    src: r => photo(r),
+    caption: r => `${r.id} · ${r.site}\nMachine ${r.machine} vs human ${r.human}`,
+    marks: r => [
+      { type: "box", u: 0.30, v: 0.35, w: 0.40, h: 0.38, color: r.passed ? "#4cc08a" : "#e8705f" },
+      { type: "point", u: 0.50, v: 0.54, color: "#35b6ff" },
+    ],
+  },
+});
+const PHOTOS = new Map();
+function photo(r) {
+  if (!PHOTOS.has(r.id)) {
+    const hue = SITES.indexOf(r.site) * 60;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540"><rect width="720" height="540" fill="hsl(${hue} 30% 35%)"/>`
+      + `<rect x="216" y="189" width="288" height="205" rx="12" fill="hsl(${hue} 20% 75%)"/>`
+      + `<text x="24" y="508" font-family="sans-serif" font-size="28" fill="#fff">${r.id}</text></svg>`;
+    PHOTOS.set(r.id, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+  }
+  return PHOTOS.get(r.id);
+}
+const siteSel = document.getElementById("site"), outSel = document.getElementById("outcome");
+siteSel.innerHTML = `<option value="">All sites</option>` + SITES.map(s => `<option>${s}</option>`).join("");
+function update() {
+  const s = siteSel.value, o = outSel.value;
+  const base = DATA.filter(r => (!s || r.site === s) && (!o || r.passed === (o === "pass")));
+  const inFocus = new Set([...focus.values()].flat());
+  const picked = focus.size ? base.filter(r => inFocus.has(r)) : base;
+  groups.setRows(base);
+  summary.setRows(picked);
+  rows.setRows(picked);
+}
+siteSel.addEventListener("change", update);
+outSel.addEventListener("change", update);
+update();
+</script>
+</body>
+</html>

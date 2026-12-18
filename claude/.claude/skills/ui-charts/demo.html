@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataChart demo</title>
+<style>
+  body{margin:0; padding:28px; background:light-dark(#f4f6f8,#0e1418); color-scheme:light dark; font:15px system-ui,sans-serif}
+  main{max-width:1100px; margin:0 auto}
+  .chip{border:1px solid currentColor; background:none; color:inherit; border-radius:999px; padding:3px 11px; font:inherit; font-size:13px; cursor:pointer}
+  #picked{margin-top:14px; font-size:14px}
+  #picked code{font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+  <div id="chart"></div>
+  <div id="picked"></div>
+</main>
+<script src="chart.js"></script>
+<script>
+// sample data: inspections at five sites, with a machine reading, a human reading and their difference
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+const SITES = ["North yard", "South yard", "Harbor", "Depot", "Ridge"], SHIFTS = ["day", "swing", "night"];
+const rows = Array.from({ length: 400 }, (_, i) => {
+  const site = SITES[i % 5], shift = SHIFTS[Math.floor(rand() * 3)], human = Math.round(20 + gauss() * 6);
+  const bias = site === "Ridge" ? 6 : 0, machine = Math.round((human + bias + gauss() * (shift === "night" ? 4 : 2)) * 10) / 10;
+  return { id: `INS-${String(i + 1).padStart(4, "0")}`, site, shift, human, machine, diff: +(machine - human).toFixed(1), seconds: Math.round(30 + rand() * 150 + (i === 17 ? 900 : 0)) };
+});
+
+const fields = [
+  { key: "id", label: "Inspection", type: "text" },
+  { key: "site", label: "Site", type: "text" },
+  { key: "shift", label: "Shift", type: "text" },
+  { key: "machine", label: "Machine reading", short: "Machine", type: "num", dp: 1 },
+  { key: "human", label: "Human reading", short: "Human", type: "num", dp: 0 },
+  { key: "diff", label: "Machine − human", type: "num", dp: 1 },
+  { key: "abs", label: "Absolute difference", short: "|Diff|", type: "num", dp: 1, get: r => Math.abs(r.diff) },
+  { key: "seconds", label: "Duration s", type: "num", dp: 0 },
+];
+
+const chart = DataChart.create(document.getElementById("chart"), {
+  id: "demo.chart",
+  fields, rows, noun: "inspections",
+  first: ["diff", "abs"],
+  order: { shift: SHIFTS },
+  defaults: { chart: "scatter", hist: "diff", x: "human", y: "machine", group: "site", color: "site" },
+  pointLabel: r => `${r.id} · ${r.site} · ${r.shift}\nmachine ${r.machine} vs human ${r.human}`,
+  onSelect: sel => { chart.setRows(rows); showPicked(sel); },
+  fileName: "inspections",
+});
+
+function showPicked(sel) {
+  const el = document.getElementById("picked");
+  if (!sel) { el.innerHTML = ""; return; }
+  const hit = rows.filter(sel.test);
+  el.innerHTML = `<button class="chip" id="clear">${sel.text} ✕</button> ${hit.length} inspections: `
+    + hit.slice(0, 12).map(r => `<code>${r.id}</code>`).join(" ") + (hit.length > 12 ? " …" : "");
+  document.getElementById("clear").onclick = () => chart.clearSelection();
+}
+addEventListener("keydown", e => { if (e.key === "Escape") chart.clearSelection(); });
+</script>
+</body>
+</html>
